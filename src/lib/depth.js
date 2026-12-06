@@ -92,7 +92,11 @@ function smoothstep(e0, e1, x) {
  *   - `sharp`: areas the user deliberately marked (e.g. brush strokes), always;
  *   - `matte`: the selected subject, where it is near the focus plane. Selected
  *     things far from it (a table in front of a person) still blur, because
- *     detection often lumps them in with the subject.
+ *     detection often lumps them in with the subject;
+ *   - `subject`: the part of the selection known to be the subject (people found
+ *     by the person model, objects the user clicked), at any depth, as far as the
+ *     matte covers it. People span a range of depths (two people, one behind the
+ *     other, or arms reaching forward), so the focus plane alone can't keep them sharp.
  * The background and the foreground are scaled separately: relative depth from
  * a single photo is reliable in order but not in proportion between near and
  * far, so the far background (2nd percentile) gets the full blur and the nearest
@@ -105,9 +109,9 @@ function smoothstep(e0, e1, x) {
  * much background blur, whatever the depth estimate says.
  * `background` and `foreground` (0–1) scale each side, so background and
  * foreground blur can have their own strengths (or be off).
- * @param {{background?: number, foreground?: number, falloff?: number, sharp?: Float32Array|null, blur?: Float32Array|null}} opts
+ * @param {{background?: number, foreground?: number, falloff?: number, sharp?: Float32Array|null, subject?: Float32Array|null, blur?: Float32Array|null}} opts
  */
-export function circleOfConfusion(depth, matte, focus, { background = 1, foreground = 1, falloff = 0, sharp = null, blur = null } = {}) {
+export function circleOfConfusion(depth, matte, focus, { background = 1, foreground = 1, falloff = 0, sharp = null, subject = null, blur = null } = {}) {
   const far = Math.min(focus - 0.05, percentile(depth, 0.02));
   const near = Math.max(focus + 0.05, percentile(depth, 0.98));
   const span = Math.max(0.05, focus - far);
@@ -124,7 +128,8 @@ export function circleOfConfusion(depth, matte, focus, { background = 1, foregro
     if (d > 0) c = -(Math.min(1, d / (nearSpan - IN_FOCUS_DEPTH)) ** gamma) * fgMax; // in front
     else c = (Math.min(1, -d / (span - IN_FOCUS_DEPTH)) ** gamma) * bgMax; // behind
     const nearFocus = 1 - smoothstep(SUBJECT_DEPTH_RANGE[0], SUBJECT_DEPTH_RANGE[1], Math.abs(depth[i] - focus));
-    const keep = Math.max(sharp ? sharp[i] : 0, (matte ? matte[i] : 0) * nearFocus);
+    const inSubject = Math.max(nearFocus, subject ? subject[i] : 0);
+    const keep = Math.max(sharp ? sharp[i] : 0, (matte ? matte[i] : 0) * inSubject);
     c *= 1 - keep;
     const forced = blur ? blur[i] : 0;
     if (forced > 0) c = c < 0 ? Math.min(c, -forced * fgMax) : Math.max(c, forced * bgMax);

@@ -216,6 +216,7 @@ const state = {
   depthFor: -1, // loadToken depth was estimated for
   depthVersion: 0,
   focusMask: null, // what the camera is focused on: the person, or what was clicked
+  subjectMask: null, // what is surely the subject (people, clicked objects): sharp at any depth
   focusVersion: 0,
   analysis: null, // auto measurements: white balance of the whole photo, exposure of the cropped area
   wholeAnalysis: null, // auto measurements of the whole photo
@@ -401,7 +402,7 @@ async function loadBlob(blob, name) {
   state.mask = state.refined = state.matteCanvas = state.matte = null;
   state.depth = null;
   state.depthFor = -1;
-  state.focusMask = null;
+  state.focusMask = state.subjectMask = null;
   state.history = [];
   state.stroke = null;
   resetGeometry({ silent: true }); // crop and rotation are per photo
@@ -536,8 +537,13 @@ function depthActive() {
   return depthAware() && !!state.depth && !!state.matteCanvas && state.depthFor === state.loadToken;
 }
 
-function setFocusMask(mask) {
+/**
+ * `mask` is what the camera focuses on; `subject` the part of the selection that
+ * is surely the subject, kept sharp whatever its depth (null: none is).
+ */
+function setFocusMask(mask, subject) {
   state.focusMask = mask;
+  state.subjectMask = subject;
   state.focusVersion++;
 }
 
@@ -628,7 +634,8 @@ function currentCoc() {
       else if (state.paint[i] < 0) blur[i] = -state.paint[i] / 127;
     }
     const focus = focusDepth(state.depth, state.focusMask ?? state.matte, w, h);
-    return { data: circleOfConfusion(state.depth, state.matte, focus, { background, foreground, falloff, sharp, blur }), w, h };
+    const subject = state.subjectMask;
+    return { data: circleOfConfusion(state.depth, state.matte, focus, { background, foreground, falloff, sharp, subject, blur }), w, h };
   });
 }
 
@@ -675,7 +682,9 @@ async function runAutoDetect(token = state.loadToken) {
     if (token !== state.loadToken) return;
     if (found) {
       // Focus on the people when there are any; detected objects may sit in front of them.
-      setFocusMask(people ?? mask);
+      // The person model is reliable enough to keep people sharp at any depth; what
+      // DeepLab finds may include things that aren't the subject (a table in front).
+      setFocusMask(people ?? mask, people ?? null);
       setMask(mask, new Int8Array(state.paint.length));
       ensureDepth();
     }
@@ -727,8 +736,8 @@ async function pickAt(event) {
     if (token !== state.loadToken) return;
     const paint =
       mode === 'replace' ? new Int8Array(state.paint.length) : clearPaintUnder(state.paint, picked, mode);
-    if (mode === 'replace') setFocusMask(picked);
-    else if (mode === 'add') setFocusMask(combineMasks(state.focusMask, picked, 'add'));
+    if (mode === 'replace') setFocusMask(picked, picked);
+    else if (mode === 'add') setFocusMask(combineMasks(state.focusMask, picked, 'add'), combineMasks(state.subjectMask, picked, 'add'));
     setMask(combineMasks(state.mask, picked, mode), paint);
     ensureDepth();
     const verb = { replace: 'Selected', add: 'Added to', subtract: 'Removed from' }[mode];

@@ -148,3 +148,29 @@ test('background and foreground scale independently (either can be off)', () => 
     }
   }
 });
+
+test('people stay sharp at any depth; only selected things beyond them follow the focus plane', () => {
+  const { depth, w, h } = scene();
+  // Two people: one at the focus plane, one well behind it (as when one leans
+  // behind the other), plus a table DeepLab lumped in with them.
+  const far = 0.2;
+  for (let y = 20; y < 40; y++) for (let x = 30; x < 40; x++) depth[y * w + x] = far;
+  const people = new Float32Array(w * h);
+  for (let y = 20; y < 40; y++) for (let x = 10; x < 40; x++) people[y * w + x] = 1;
+  const matte = Float32Array.from(people);
+  for (let y = 40; y < h; y++) for (let x = 10; x < 30; x++) matte[y * w + x] = 1;
+
+  const without = circleOfConfusion(depth, matte, 0.5);
+  assert.ok(without[30 * w + 35] > 0.3, 'by depth alone, the person behind would blur');
+
+  const coc = circleOfConfusion(depth, matte, 0.5, { subject: people });
+  assert.equal(coc[30 * w + 20], 0); // the person at the focus plane
+  assert.equal(coc[30 * w + 35], 0); // the person behind: sharp too
+  assert.ok(coc[55 * w + 20] < -0.5, 'the lumped-in table in front still blurs');
+  assert.ok(coc[5 * w + 35] > 0.3, 'the background still blurs');
+
+  // Erasing part of a person (the matte) still blurs it.
+  const erased = Float32Array.from(matte);
+  erased[30 * w + 35] = 0;
+  assert.ok(circleOfConfusion(depth, erased, 0.5, { subject: people })[30 * w + 35] > 0.3);
+});
