@@ -120,12 +120,27 @@ body {
   margin: 0 0 6px;
 }
 
+/* With a photo open, the photo fits left of the zoom buttons, not under them. */
+.viewport.has-photo {
+  padding-right: calc(var(--zoom-bar-right) + var(--zoom-bar-width) + 10px);
+}
+
+.viewport {
+  --zoom-bar-right: 14px;
+  --zoom-bar-width: 44px;
+}
+
 .zoom-bar {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: var(--zoom-bar-right);
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--zoom-bar-width);
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
+  /* Zoom in on top, zoom out below. */
+  flex-direction: column-reverse;
+  align-items: stretch;
   gap: 2px;
   padding: 2px;
   background: rgba(20, 21, 23, 0.88);
@@ -169,7 +184,9 @@ body {
 }
 
 .zoom-level {
-  min-width: 50px;
+  min-width: 0;
+  padding: 0;
+  font-size: 11px;
 }
 
 .stage.panning .canvas {
@@ -996,10 +1013,13 @@ input:disabled + * {
     color: var(--accent);
   }
 
-  .zoom-bar {
-    top: 10px;
-    bottom: auto;
-    right: 10px;
+  .viewport {
+    --zoom-bar-right: max(6px, env(safe-area-inset-right));
+    --zoom-bar-width: 46px;
+  }
+
+  .viewport.has-photo {
+    padding-right: calc(var(--zoom-bar-right) + var(--zoom-bar-width) + 6px);
   }
 
   .toast,

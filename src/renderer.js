@@ -959,6 +959,7 @@ function onNextFrame(fn) {
  */
 function updateLayout() {
   const [vw, vh] = viewSize();
+  els.viewport.classList.toggle('has-photo', !!state.source);
   const style = getComputedStyle(els.viewport);
   const padLeft = parseFloat(style.paddingLeft);
   const padTop = parseFloat(style.paddingTop);
