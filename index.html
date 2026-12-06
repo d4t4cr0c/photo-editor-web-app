@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data: https://cloudflareinsights.com; worker-src 'self' blob:"
     />
     <title>Photo Editor</title>
     <meta name="theme-color" content="#1b1c1f" />
@@ -326,5 +326,7 @@
     </div>
 
     <script type="module" src="src/boot.js"></script>
+    <!-- Cloudflare Web Analytics: counts page loads by country, no cookies. Photos never leave the device. -->
+    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "dd2dafc724474e46bc6fccfe1b41b0d7"}'></script>
   </body>
 </html>

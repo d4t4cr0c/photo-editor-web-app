@@ -14,6 +14,8 @@ export default {
   'index.html': [
     ['<html lang="en">', '<html lang="es">'],
     ['<title>Photo Editor</title>', '<title>Editor de Fotos</title>'],
+    // Separate Cloudflare Web Analytics site, so the Spanish edition is reported on its own.
+    ['"token": "dd2dafc724474e46bc6fccfe1b41b0d7"', '"token": "700373823da842c6bd6f3eba1ae427ea"'],
     ['content="Photo Editor"', 'content="Editor de Fotos"'],
     [
       'Blur backgrounds, crop and colour-grade photos. Everything happens on your device; photos are never uploaded.',
