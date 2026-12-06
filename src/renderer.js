@@ -723,8 +723,16 @@ function viewToSource([u, v]) {
   return [x / sw, y / sh];
 }
 
+/**
+ * Whether taps on the photo edit the subject (select or brush). On a phone that
+ * is only in the Subject section; elsewhere every section is in view at once.
+ */
+function subjectSectionShowing() {
+  return !phoneLayout.matches || document.querySelector('.app').dataset.tab === 'subject';
+}
+
 async function pickAt(event) {
-  if (state.tool !== 'select' || !blurOn() || state.busyCount > 0 || state.cropping) return;
+  if (state.tool !== 'select' || !blurOn() || state.busyCount > 0 || state.cropping || !subjectSectionShowing()) return;
   const [x, y] = viewToSource(eventToView(event));
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
 
@@ -845,7 +853,7 @@ function isErasing() {
 }
 
 function startStroke(event) {
-  if (state.tool !== 'brush' || !blurOn() || state.busyCount > 0 || event.button !== 0) return;
+  if (state.tool !== 'brush' || !blurOn() || state.busyCount > 0 || event.button !== 0 || !subjectSectionShowing()) return;
   event.preventDefault();
   els.canvas.setPointerCapture(event.pointerId);
   pushHistory();
@@ -919,7 +927,7 @@ function drawOverlay() {
     drawCropOverlay(ctx, w, h, dpr, ox, oy);
     return;
   }
-  if (state.tool !== 'brush') return;
+  if (state.tool !== 'brush' || !subjectSectionShowing()) return;
 
   // Work pixels → photo pixels → overlay pixels (rotation and flips keep circles round).
   const radius = brushRadiusWork() * (state.source.width / state.work.width) * kx;
@@ -2790,6 +2798,7 @@ function setUpTabs() {
     if (state.cropping && name !== 'crop') setCropping(false);
     for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
     document.querySelector('.app').dataset.tab = name; // the brush bar shows in Subject only
+    drawOverlay(); // so does the brush (see subjectSectionShowing)
     for (const panel of document.querySelectorAll('details.panel')) {
       const active = panel.dataset.panel === name;
       panel.classList.toggle('tab-active', active);
