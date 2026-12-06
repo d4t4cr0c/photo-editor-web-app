@@ -26,8 +26,22 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* No selecting or highlighting text (Safari only knows the prefixed one),
+     and no long-press callout on iOS. */
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   overflow: hidden;
+}
+
+/* Except error messages, which may be worth copying, and text fields. */
+.toast.error #toast-text,
+.status.warn,
+input[type='text'],
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .app {
