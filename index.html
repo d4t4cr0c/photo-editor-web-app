@@ -46,6 +46,23 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 3h1.5v4.25H13v1.5H8.75V13h-1.5V8.75H3v-1.5h4.25z" /></svg>
           </button>
         </div>
+        <!-- Brush controls over the photo, for when the phone's controls are hidden. -->
+        <div id="brush-bar" class="brush-bar" role="group" aria-label="Brush tools">
+          <div class="brush-bar-modes" role="radiogroup" aria-label="Brush mode">
+            <button id="bar-add" class="brush-bar-btn active" type="button" role="radio" aria-checked="true" aria-label="Add to subject" title="Add to subject">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.5v7M6.5 10h7" /></svg>
+            </button>
+            <button id="bar-erase" class="brush-bar-btn" type="button" role="radio" aria-checked="false" aria-label="Erase from subject" title="Erase from subject">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.5 10h7" /></svg>
+            </button>
+          </div>
+          <div class="brush-bar-size">
+            <input id="bar-size" type="range" min="1" max="100" value="25" aria-label="Brush size" />
+          </div>
+          <button id="bar-mask" class="brush-bar-btn" type="button" aria-pressed="false" aria-label="Highlight subject" title="Highlight subject">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.75 10S4.75 4.5 10 4.5 18.25 10 18.25 10 15.25 15.5 10 15.5 1.75 10 1.75 10Z" /><circle cx="10" cy="10" r="2.75" /></svg>
+          </button>
+        </div>
         <div id="toast" class="toast" role="status" aria-live="polite" hidden>
           <span id="toast-text"></span>
           <button id="toast-action" class="btn btn-primary toast-action" type="button" hidden></button>

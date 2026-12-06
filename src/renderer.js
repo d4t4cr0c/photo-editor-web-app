@@ -129,6 +129,11 @@ const els = {
   brushAdd: $('brush-add'),
   brushErase: $('brush-erase'),
   brushSize: $('brush-size'),
+  brushBar: $('brush-bar'),
+  barAdd: $('bar-add'),
+  barErase: $('bar-erase'),
+  barSize: $('bar-size'),
+  barMask: $('bar-mask'),
   brushSizeValue: $('brush-size-value'),
   busy: $('busy'),
   busyText: $('busy-text'),
@@ -227,6 +232,7 @@ const state = {
   altDown: false,
   stroke: null, // { points: [[x, y], …] normalised, erase, last: [wx, wy] }
   cursor: null, // [x, y] normalised pointer position over the photo
+  sizePreview: false, // brush shown mid-photo while its size changes
   comparing: false,
   geom: freshGeometry(), // crop, rotate, straighten, flip (see geometry.js); applied last
   cropAuto: true, // the crop is the automatic one (whole photo, or the largest that fits when straightened)
@@ -339,6 +345,7 @@ function updateControls() {
   els.toolBrush.disabled = !blur;
   for (const b of [els.pickReplace, els.pickAdd, els.pickSubtract]) b.disabled = !blur;
   els.showMask.disabled = !blur;
+  els.barMask.disabled = !blur;
   els.strength.disabled = !backgroundBlurOn();
   els.foreground.disabled = !foregroundBlurOn();
   els.softness.disabled = !blur;
@@ -767,6 +774,7 @@ function setTool(tool) {
   els.selectOptions.hidden = brush;
   els.brushOptions.hidden = !brush;
   els.stage.classList.toggle('brush', brush);
+  document.querySelector('.app').classList.toggle('brush-tool', brush); // shows the brush bar
   drawOverlay();
 }
 
@@ -776,14 +784,45 @@ function setBrushErase(erase) {
   els.brushErase.classList.toggle('active', erase);
   els.brushAdd.setAttribute('aria-checked', String(!erase));
   els.brushErase.setAttribute('aria-checked', String(erase));
+  els.barAdd.classList.toggle('active', !erase);
+  els.barErase.classList.toggle('active', erase);
+  els.barAdd.setAttribute('aria-checked', String(!erase));
+  els.barErase.setAttribute('aria-checked', String(erase));
   drawOverlay();
 }
 
 function setBrushSize(size) {
   const clamped = Math.min(100, Math.max(1, Math.round(size)));
   els.brushSize.value = clamped;
+  els.barSize.value = clamped;
   els.brushSizeValue.textContent = clamped;
+  showBrushSizePreview();
   drawOverlay();
+}
+
+// While the brush size changes, the brush shows at its real size in the
+// middle of the photo, and for a moment after the slider is let go.
+const SIZE_PREVIEW_MS = 800;
+let sizePreviewTimer = 0;
+let brushSliderHeld = false;
+
+function showBrushSizePreview() {
+  state.sizePreview = true;
+  clearTimeout(sizePreviewTimer);
+  sizePreviewTimer = setTimeout(hideBrushSizePreview, SIZE_PREVIEW_MS);
+}
+
+function hideBrushSizePreview() {
+  if (brushSliderHeld) return; // shown until the slider is let go
+  state.sizePreview = false;
+  drawOverlay();
+}
+
+function releaseBrushSlider() {
+  if (!brushSliderHeld) return;
+  brushSliderHeld = false;
+  clearTimeout(sizePreviewTimer);
+  sizePreviewTimer = setTimeout(hideBrushSizePreview, SIZE_PREVIEW_MS);
 }
 
 /** Brush radius in work-resolution pixels. */
@@ -894,28 +933,39 @@ function drawOverlay() {
     }
   }
 
-  if (state.cursor) {
-    const cx = ox(state.cursor[0]);
-    const cy = oy(state.cursor[1]);
-    ctx.lineWidth = 3 * dpr;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  const erase = state.stroke ? state.stroke.erase : isErasing();
+  if (state.sizePreview && (brushSliderHeld || !state.cursor)) {
+    // What one dab covers, in the middle of the part of the photo that shows.
+    ctx.fillStyle = erase ? STROKE_ERASE_COLOR : STROKE_ADD_COLOR;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 1.25 * dpr;
-    ctx.strokeStyle = '#fff';
-    ctx.stroke();
-    // "+" when adding, "−" when erasing.
-    const s = 4 * dpr;
-    ctx.beginPath();
-    ctx.moveTo(cx - s, cy);
-    ctx.lineTo(cx + s, cy);
-    if (!(state.stroke ? state.stroke.erase : isErasing())) {
-      ctx.moveTo(cx, cy - s);
-      ctx.lineTo(cx, cy + s);
-    }
-    ctx.stroke();
+    ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
+    ctx.fill();
+    drawBrushRing(ctx, w / 2, h / 2, radius, dpr, erase);
+  } else if (state.cursor) {
+    drawBrushRing(ctx, ox(state.cursor[0]), oy(state.cursor[1]), radius, dpr, erase);
   }
+}
+
+/** The brush outline, with "+" when adding and "−" when erasing. */
+function drawBrushRing(ctx, cx, cy, radius, dpr, erase) {
+  ctx.lineWidth = 3 * dpr;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1.25 * dpr;
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  // "+" when adding, "−" when erasing.
+  const s = 4 * dpr;
+  ctx.beginPath();
+  ctx.moveTo(cx - s, cy);
+  ctx.lineTo(cx + s, cy);
+  if (!erase) {
+    ctx.moveTo(cx, cy - s);
+    ctx.lineTo(cx, cy + s);
+  }
+  ctx.stroke();
 }
 
 // ---------- Rendering ----------
@@ -2299,10 +2349,33 @@ els.toolBrush.addEventListener('click', () => setTool('brush'));
 els.brushAdd.addEventListener('click', () => setBrushErase(false));
 els.brushErase.addEventListener('click', () => setBrushErase(true));
 els.brushSize.addEventListener('input', () => setBrushSize(Number(els.brushSize.value)));
+for (const slider of [els.brushSize, els.barSize]) {
+  slider.addEventListener('pointerdown', () => {
+    brushSliderHeld = true;
+    showBrushSizePreview();
+    drawOverlay();
+  });
+}
+els.barSize.addEventListener('input', () => setBrushSize(Number(els.barSize.value)));
+els.barAdd.addEventListener('click', () => setBrushErase(false));
+els.barErase.addEventListener('click', () => setBrushErase(true));
+els.barMask.addEventListener('click', () => {
+  els.showMask.checked = !els.showMask.checked;
+  syncMaskButton();
+  render();
+});
+window.addEventListener('pointerup', releaseBrushSlider);
+window.addEventListener('pointercancel', releaseBrushSlider);
 els.export.addEventListener('click', exportImage);
 els.saveToPhotos.addEventListener('click', saveToPhotos);
 els.saveBack.addEventListener('click', saveBack);
-els.showMask.addEventListener('change', render);
+function syncMaskButton() {
+  els.barMask.setAttribute('aria-pressed', String(els.showMask.checked));
+}
+els.showMask.addEventListener('change', () => {
+  syncMaskButton();
+  render();
+});
 
 els.cropEdit.addEventListener('click', () => setCropping(!state.cropping));
 els.cropAspect.addEventListener('change', onAspectChanged);
@@ -2612,7 +2685,7 @@ function cancelPointerAction() {
 els.viewport.addEventListener(
   'pointerdown',
   (e) => {
-    if (e.pointerType !== 'touch' || !state.source) return;
+    if (e.pointerType !== 'touch' || !state.source || els.brushBar.contains(e.target)) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
     if (touches.size === 1) {
       gesture = null;

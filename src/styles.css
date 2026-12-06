@@ -189,6 +189,84 @@ body {
   font-size: 11px;
 }
 
+/* Brush controls floating over the photo: phone only, while the controls are hidden. */
+.brush-bar {
+  display: none;
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: rgba(20, 21, 23, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.brush-bar-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brush-bar-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.brush-bar-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+}
+
+.brush-bar-btn.active,
+.brush-bar-btn[aria-pressed='true'] {
+  background: rgba(79, 140, 255, 0.85);
+  color: #fff;
+}
+
+.brush-bar-btn:disabled {
+  opacity: 0.4;
+}
+
+/* A horizontal range input turned upright: small at the bottom, big at the top. */
+.brush-bar-size {
+  position: relative;
+  width: 40px;
+  height: 150px;
+}
+
+.brush-bar-size input[type='range'] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140px;
+  height: 32px;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
 .stage.panning .canvas {
   cursor: grabbing;
 }
@@ -1006,6 +1084,15 @@ input:disabled + * {
 
   .tab[aria-selected='true'] {
     color: var(--accent);
+  }
+
+  .app.controls-hidden.brush-tool .brush-bar {
+    display: flex;
+  }
+
+  /* The brush bar takes the zoom buttons' place (a narrow window with a mouse). */
+  .app.controls-hidden.brush-tool .zoom-bar {
+    display: none;
   }
 
   .viewport {

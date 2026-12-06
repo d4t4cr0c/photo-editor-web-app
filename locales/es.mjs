@@ -121,6 +121,10 @@ export default {
     ['id="brush-add" class="active" type="button" role="radio" aria-checked="true">Add<', 'id="brush-add" class="active" type="button" role="radio" aria-checked="true">Agregar<'],
     ['>Erase<', '>Borrar<'],
     ['>Brush size <output', '>Tamaño del pincel <output'],
+    ['aria-label="Brush tools"', 'aria-label="Herramientas del pincel"'],
+    ['Add to subject', 'Agregar al sujeto'],
+    ['Erase from subject', 'Borrar del sujeto'],
+    ['aria-label="Brush size"', 'aria-label="Tamaño del pincel"'],
     [
       `Add keeps areas sharp; Erase lets them blur (with Blur foreground too, it${BR}forces blur).`,
       'Agregar mantiene nítidas las zonas; Borrar deja que se desenfoquen (con Desenfocar primer plano, fuerza el desenfoque).',
