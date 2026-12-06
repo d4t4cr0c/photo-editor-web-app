@@ -138,7 +138,6 @@ const els = {
   blurBarFg: $('blur-bar-fg'),
   barStrength: $('bar-strength'),
   barForeground: $('bar-foreground'),
-  barCompare: $('bar-compare'),
   brushSizeValue: $('brush-size-value'),
   busy: $('busy'),
   busyText: $('busy-text'),
@@ -368,7 +367,6 @@ function updateControls() {
   els.bokehHighlights.disabled = !blur || !lens;
   els.stage.classList.toggle('no-pick', !blur);
   els.compare.disabled = !hasImage;
-  els.barCompare.disabled = !hasImage;
   els.autoExposure.disabled = !hasImage;
   els.autoWb.disabled = !hasImage;
   els.lookStrength.disabled = !hasImage || !state.lookId;
@@ -2484,15 +2482,11 @@ function setComparing(on) {
   if (state.comparing === on) return;
   state.comparing = on;
   els.compare.classList.toggle('active', on);
-  els.barCompare.classList.toggle('active', on);
   render();
 }
-for (const button of [els.compare, els.barCompare]) {
-  button.addEventListener('pointerdown', () => setComparing(true));
-  button.addEventListener('pointerleave', () => setComparing(false));
-}
+els.compare.addEventListener('pointerdown', () => setComparing(true));
 window.addEventListener('pointerup', () => setComparing(false));
-window.addEventListener('pointercancel', () => setComparing(false));
+els.compare.addEventListener('pointerleave', () => setComparing(false));
 
 function setAltDown(down) {
   if (state.altDown === down) return;

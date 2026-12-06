@@ -299,19 +299,6 @@ textarea {
   color: #fff;
 }
 
-/* Hold to see the original: the filled compare icon from the top bar. */
-#bar-compare {
-  -webkit-touch-callout: none;
-  touch-action: none;
-}
-
-.brush-bar-btn svg[viewBox='0 0 16 16'] {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-  stroke: none;
-}
-
 .brush-bar-btn:disabled {
   opacity: 0.4;
 }

@@ -144,7 +144,6 @@ export default {
     ['aria-label="Foreground blur"', 'aria-label="Desenfoque del primer plano"'],
     ['Background blur strength', 'Intensidad del desenfoque del fondo'],
     ['Foreground blur strength', 'Intensidad del desenfoque del primer plano'],
-    ['Hold to see the original', 'Mantén presionado para ver el original'],
 
     // Auto Color
     ['<h2>Auto Color</h2>', '<h2>Color automático</h2>'],
