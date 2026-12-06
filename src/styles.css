@@ -867,12 +867,10 @@ input:disabled + * {
     padding-right: 8px;
   }
 
+  /* The top bar is for buttons; the app's name is already on the Home Screen
+     icon and in the page title. */
   .sidebar-header h1 {
-    font-size: 15px;
-    order: 2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: none;
   }
 
   .sidebar-footer {
