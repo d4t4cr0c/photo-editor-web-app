@@ -4,6 +4,7 @@ import {
   ImageSegmenter,
   InteractiveSegmenterLegacy,
 } from '../../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs';
+import { resizeMap } from './depth.js';
 
 const WASM_PATH = new URL('../../node_modules/@mediapipe/tasks-vision/wasm', import.meta.url).href;
 const MODEL_DIR = new URL('../../assets/models/', import.meta.url).href;
@@ -17,6 +18,25 @@ const MODELS = {
 // Fraction of the frame DeepLab must label "person" before we run the
 // dedicated person model, which has much better hair and edge detail.
 const PERSON_AREA_THRESHOLD = 0.01;
+
+// Auto-detect runs on a copy at most this large (long side). The models see
+// 256–257 px; MediaPipe then returns one full-size float mask per class, and
+// DeepLab has 21 classes: at the 1536 px working size that is ~150 MB of masks
+// (plus a copy), enough for Safari to end the tab on a 4 GB iPhone. Detail
+// beyond the models' own resolution was only upscaled anyway, and the masks
+// are refined against the photo's edges at working resolution afterwards.
+const DETECT_MAX = 512;
+
+/** `image` scaled down to fit DETECT_MAX (or `image` itself if it already fits). */
+function detectionCopy(image) {
+  const scale = DETECT_MAX / Math.max(image.width, image.height);
+  if (scale >= 1) return image;
+  const canvas = new OffscreenCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
 
 let filesetPromise = null;
 const taskCache = new Map();
@@ -67,19 +87,20 @@ export function warmUp() {
   getTask('general').catch(() => {});
 }
 
-/** Copies confidence masks out of a result (they are only valid inside the callback). */
-function copyMasks(result) {
-  return (result.confidenceMasks ?? []).map((m) => ({
-    width: m.width,
-    height: m.height,
-    data: m.getAsFloat32Array().slice(),
-  }));
+/**
+ * Copies confidence masks out of a result (they are only valid inside the
+ * callback). With `wanted` (class indices), only those are copied; the rest are null.
+ */
+function copyMasks(result, wanted = null) {
+  return (result.confidenceMasks ?? []).map((m, i) =>
+    wanted && !wanted.includes(i) ? null : { width: m.width, height: m.height, data: m.getAsFloat32Array().slice() },
+  );
 }
 
-function runImageSegmenter(task, image) {
+function runImageSegmenter(task, image, wanted = null) {
   return new Promise((resolve, reject) => {
     try {
-      task.segment(image, (result) => resolve(copyMasks(result)));
+      task.segment(image, (result) => resolve(copyMasks(result, wanted)));
     } catch (err) {
       reject(err);
     }
@@ -95,12 +116,14 @@ function runImageSegmenter(task, image) {
 export async function detectSubject(image) {
   const general = await getTask('general');
   const labels = general.getLabels().map((l) => l.toLowerCase());
-  const masks = await runImageSegmenter(general, image);
-  const n = image.width * image.height;
-  assertSize(masks[0], image);
-
   const bgIndex = Math.max(0, labels.indexOf('background'));
   const personIndex = labels.indexOf('person');
+  // Detection runs small; the results are scaled back up to `image`'s size.
+  const small = detectionCopy(image);
+  const up = (mask) => (small === image ? mask : resizeMap(mask, small.width, small.height, image.width, image.height));
+  const masks = await runImageSegmenter(general, small, [bgIndex, personIndex]);
+  const n = small.width * small.height;
+  assertSize(masks[bgIndex], small);
 
   // Foreground = 1 - P(background); track how much of it is a person.
   const fg = new Float32Array(n);
@@ -114,13 +137,13 @@ export async function detectSubject(image) {
   }
 
   if (personPixels / n < PERSON_AREA_THRESHOLD) {
-    return { mask: fg, found: fgPixels / n > 0.002 };
+    return { mask: up(fg), found: fgPixels / n > 0.002 };
   }
 
   // People in frame: use the person model for them, DeepLab for everything else.
   const people = await getTask('people');
-  const personMasks = await runImageSegmenter(people, image);
-  assertSize(personMasks[0], image);
+  const personMasks = await runImageSegmenter(people, small, [0]);
+  assertSize(personMasks[0], small);
   const personFg = personMasks[0].data; // class 0 is background
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -129,7 +152,7 @@ export async function detectSubject(image) {
   }
   const personMask = new Float32Array(n);
   for (let i = 0; i < n; i++) personMask[i] = 1 - personFg[i];
-  return { mask: out, found: true, people: personMask };
+  return { mask: up(out), found: true, people: up(personMask) };
 }
 
 /**

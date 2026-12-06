@@ -246,9 +246,38 @@ const state = {
 
 // ---------- Busy / status ----------
 
+// The step in progress, saved until it finishes. If the browser ends the page
+// mid-step (Safari on iPhone does when memory runs out, then reloads it), the
+// next launch finds it still there and says what was running.
+const BUSY_STEP_KEY = 'busyStep';
+
+function rememberBusyStep(text) {
+  try {
+    if (text) localStorage.setItem(BUSY_STEP_KEY, text);
+    else localStorage.removeItem(BUSY_STEP_KEY);
+  } catch {
+    // storage full or unavailable: only the diagnostic is lost
+  }
+}
+
+function reportInterruptedStep() {
+  const step = localStorage.getItem(BUSY_STEP_KEY);
+  if (!step) return;
+  rememberBusyStep(null);
+  console.warn(`The last session ended during: ${step}`);
+  showToast(`Last time, the browser closed Photo Editor during “${step.replace(/…$/, '')}”, most likely because it ran out of memory.`, {
+    error: true,
+    duration: 10000,
+  });
+}
+
+// Leaving the page normally mid-step isn't a crash.
+window.addEventListener('pagehide', () => rememberBusyStep(null));
+
 async function withBusy(text, fn) {
   state.busyCount++;
   els.busyText.textContent = text;
+  rememberBusyStep(text);
   els.busy.hidden = false;
   updateControls();
   // Give the spinner a chance to paint before heavy synchronous work starts.
@@ -259,7 +288,10 @@ async function withBusy(text, fn) {
     return await fn();
   } finally {
     state.busyCount--;
-    if (state.busyCount === 0) els.busy.hidden = true;
+    if (state.busyCount === 0) {
+      els.busy.hidden = true;
+      rememberBusyStep(null);
+    }
     updateControls();
   }
 }
@@ -2357,6 +2389,7 @@ buildLookButtons();
 buildManualSliders();
 els.manualReset.addEventListener('click', () => resetManual());
 updateControls();
+reportInterruptedStep();
 warmUp();
 
 // ---------- Touch gestures ----------
