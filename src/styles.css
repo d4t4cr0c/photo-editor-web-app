@@ -250,6 +250,11 @@ textarea {
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
 }
 
+/* The strength sliders have the bar to themselves: as long as the brush size one plus its buttons. */
+.blur-bar .brush-bar-size {
+  --slider-length: clamp(150px, 45dvh, 320px);
+}
+
 .blur-bar:has(input:disabled) .blur-bar-icon,
 .blur-bar input:disabled {
   opacity: 0.4;
@@ -303,18 +308,21 @@ textarea {
   opacity: 0.4;
 }
 
-/* A horizontal range input turned upright: small at the bottom, big at the top. */
+/* A horizontal range input turned upright: small at the bottom, big at the top.
+   Long, so a small finger movement makes a small change; it shrinks on short
+   screens, leaving room for the brush bar's buttons. */
 .brush-bar-size {
+  --slider-length: clamp(150px, calc(45dvh - 60px), 300px);
   position: relative;
   width: 40px;
-  height: 150px;
+  height: var(--slider-length);
 }
 
 .brush-bar-size input[type='range'] {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 140px;
+  width: calc(var(--slider-length) - 10px);
   height: 32px;
   margin: 0;
   transform: translate(-50%, -50%) rotate(-90deg);
