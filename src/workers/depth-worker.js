@@ -4,8 +4,9 @@
 // so the model's weights and activations are released before an export.
 //
 // Message in:  { bitmap: ImageBitmap }  (transferred)
-// Message out: { ok: true, width, height, data: Float32Array, input: [w, h], ms }
-//              or { ok: false, message }
+// Messages out: { progress: step } as it goes (see STEPS), then
+//               { ok: true, width, height, data: Float32Array, input: [w, h], ms, gpu }
+//               or { ok: false, message }
 
 import * as ort from '../../node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs';
 import { depthInputPlan, toInputTensor, outputToMap, unrotateMap } from '../lib/depth-onnx.js';
@@ -21,19 +22,49 @@ ort.env.wasm.proxy = false;
 // 'verbose' when checking which operators WebGPU doesn't cover on a device.
 ort.env.logLevel = 'error';
 
-let sessionPromise = null;
+// The parts of an estimate ('gpu', 'download', 'prepare', 'run', 'result') are
+// reported as they start, so the page can tell which one was running if the
+// browser ends it (see DEPTH_STEPS in renderer.js).
+const progress = (step) => self.postMessage({ progress: step });
 
-async function session() {
-  sessionPromise ??= (async () => {
-    if (!navigator.gpu) throw new Error('WebGPU isn’t available in this browser');
-    const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) throw new Error('No WebGPU adapter is available');
-    return ort.InferenceSession.create(MODEL_URL, {
-      executionProviders: ['webgpu'],
-      graphOptimizationLevel: 'all',
-    });
-  })();
-  return sessionPromise;
+/** What the GPU offers, for the console and crash reports. */
+function describeAdapter(adapter) {
+  const info = adapter.info ?? {};
+  return {
+    vendor: info.vendor || '',
+    architecture: info.architecture || '',
+    shaderF16: adapter.features.has('shader-f16'),
+    maxBufferSize: adapter.limits.maxBufferSize,
+    maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
+  };
+}
+
+async function createSession() {
+  progress('gpu');
+  if (!navigator.gpu) throw new Error('WebGPU isn’t available in this browser');
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter is available');
+  const gpu = describeAdapter(adapter);
+  // Without 16-bit floats on the GPU, ORT would run this fp16 model's layers on
+  // the CPU instead: far slower and several times the memory. Better to say so.
+  if (!gpu.shaderF16) throw new Error('This GPU doesn’t support 16-bit floats in WebGPU');
+
+  progress('download');
+  // Fetched here rather than by ORT, so the download and the GPU setup are
+  // reported separately and this copy can be dropped as soon as ORT has its own.
+  let bytes = new Uint8Array(await (await fetch(MODEL_URL)).arrayBuffer());
+
+  progress('prepare');
+  const session = await ort.InferenceSession.create(bytes, {
+    executionProviders: ['webgpu'],
+    graphOptimizationLevel: 'all',
+    // No CPU-side arena or pre-planned buffers: this session runs once, and the
+    // memory they'd reserve matters more on a phone than their speed-up.
+    enableCpuMemArena: false,
+    enableMemPattern: false,
+  });
+  bytes = null;
+  return { session, gpu };
 }
 
 /** The input tensor, in whatever float type the model declares (fp32 unless the export kept fp16 I/O). */
@@ -66,15 +97,18 @@ self.onmessage = async ({ data: msg }) => {
     bitmap.close();
     const pixels = ctx.getImageData(0, 0, w, h).data;
 
-    const s = await session();
+    const { session: s, gpu } = await createSession();
+    progress('run');
     const feeds = { [s.inputNames[0]]: makeInput(s, toInputTensor(pixels, w, h), w, h) };
     const results = await s.run(feeds);
+    progress('result');
     const output = results[s.outputNames[0]];
     const modelMap = outputToMap(await output.getData(), output.dims);
     output.dispose?.();
+    await s.release(); // the GPU buffers go now, not when the worker is terminated
     const map = rotate ? unrotateMap(modelMap) : modelMap;
     self.postMessage(
-      { ok: true, width: map.width, height: map.height, data: map.data, input: [w, h], ms: Math.round(performance.now() - started) },
+      { ok: true, width: map.width, height: map.height, data: map.data, input: [w, h], ms: Math.round(performance.now() - started), gpu },
       [map.data.buffer],
     );
   } catch (err) {

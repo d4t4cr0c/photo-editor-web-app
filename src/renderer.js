@@ -265,10 +265,20 @@ function reportInterruptedStep() {
   if (!step) return;
   rememberBusyStep(null);
   console.warn(`The last session ended during: ${step}`);
+  // Depth is optional: after it brought the page down, leave it off on this
+  // device (the background still blurs, by the subject outline) until asked again.
+  if (Object.values(DEPTH_STEPS).includes(step)) setDepthOff(step);
   showToast(`Last time, the browser closed Photo Editor during “${step.replace(/…$/, '')}”, most likely because it ran out of memory.`, {
     error: true,
     duration: 10000,
   });
+}
+
+/** Changes what the busy spinner says (and the step remembered for crash reports). */
+function setBusyText(text) {
+  if (state.busyCount === 0) return;
+  els.busyText.textContent = text;
+  rememberBusyStep(text);
 }
 
 // Leaving the page normally mid-step isn't a crash.
@@ -522,13 +532,49 @@ function setFocusMask(mask) {
   state.focusVersion++;
 }
 
+// What the spinner says during each part of a depth estimate (web), also the
+// step remembered for crash reports.
+const DEPTH_STEPS = {
+  gpu: 'Starting depth estimation…',
+  download: 'Loading the depth model…',
+  prepare: 'Preparing the depth model…',
+  run: 'Estimating depth…',
+  result: 'Reading the depth map…',
+};
+// Set after depth estimation brought the page down: the step it was in.
+const DEPTH_OFF_KEY = 'depthOff';
+
+function setDepthOff(step) {
+  try {
+    if (step) localStorage.setItem(DEPTH_OFF_KEY, step);
+    else localStorage.removeItem(DEPTH_OFF_KEY);
+  } catch {
+    // storage unavailable: depth stays on
+  }
+}
+
 async function ensureDepth() {
   if (!depthAware() || !state.work || state.depthFor === state.loadToken) return;
   const token = state.loadToken;
   state.depthFor = token;
+  if (localStorage.getItem(DEPTH_OFF_KEY)) {
+    showToast('Depth estimation is off: it ran out of memory on this device. Blurring the background by the subject outline.', {
+      duration: 12000,
+      action: {
+        label: 'Try Again',
+        run: () => {
+          setDepthOff(null);
+          if (token !== state.loadToken) return;
+          state.depthFor = -1;
+          ensureDepth();
+        },
+      },
+    });
+    return;
+  }
   try {
-    const result = await withBusy('Estimating depth…', async () => {
-      if (caps.depthInput === 'canvas') return api.estimateDepth(state.work);
+    const result = await withBusy(caps.depthInput === 'canvas' ? DEPTH_STEPS.gpu : 'Estimating depth…', async () => {
+      if (caps.depthInput === 'canvas') return api.estimateDepth(state.work, (step) => setBusyText(DEPTH_STEPS[step] ?? DEPTH_STEPS.run));
       const png = await state.work.convertToBlob({ type: 'image/png' });
       return api.estimateDepth(new Uint8Array(await png.arrayBuffer()));
     });

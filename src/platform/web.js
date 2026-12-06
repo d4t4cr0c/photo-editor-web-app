@@ -45,18 +45,23 @@ function pickImage() {
  * Runs the depth model in a fresh worker and terminates it afterwards, so its
  * memory is released before the next export.
  * @param {OffscreenCanvas} canvas the working copy of the photo
+ * @param {(step: string) => void} [onProgress] called as each part starts:
+ *   'gpu', 'download', 'prepare', 'run', 'result'
  */
-async function estimateDepth(canvas) {
+async function estimateDepth(canvas, onProgress) {
   const bitmap = await createImageBitmap(canvas);
   const worker = new Worker(new URL('../workers/depth-worker.js', import.meta.url), { type: 'module' });
   try {
     const result = await new Promise((resolve, reject) => {
-      worker.onmessage = ({ data }) => resolve(data);
+      worker.onmessage = ({ data }) => {
+        if (data.progress) onProgress?.(data.progress);
+        else resolve(data);
+      };
       worker.onerror = (e) => reject(new Error(e.message || 'The depth worker failed to start'));
       worker.postMessage({ bitmap }, [bitmap]);
     });
     if (!result.ok) return result;
-    console.info(`Depth: ${result.input[0]}×${result.input[1]} model input in ${result.ms} ms (including model load).`);
+    console.info(`Depth: ${result.input[0]}×${result.input[1]} model input in ${result.ms} ms (including model load).`, result.gpu);
     const { data } = result;
     // Same shape as the desktop helper's reply: Float32 values as bytes.
     return { ok: true, width: result.width, height: result.height, data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
