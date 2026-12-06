@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:"
+    />
+    <title>Photo Editor</title>
+    <meta name="theme-color" content="#1b1c1f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Photo Editor" />
+    <meta name="description" content="Blur backgrounds, crop and colour-grade photos. Everything happens on your device; photos are never uploaded." />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icon/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png" />
+    <link rel="stylesheet" href="src/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <main id="viewport" class="viewport">
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-inner">
+            <svg class="dropzone-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 2v9.6l4.3-4.3a1 1 0 0 1 1.4 0l2.3 2.3 3.3-3.3a1 1 0 0 1 1.4 0l1.3 1.3V7H5Zm4 3.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" />
+            </svg>
+            <p class="dropzone-title fine-only">Drop a photo here</p>
+            <p class="dropzone-sub fine-only">or</p>
+            <button id="open-empty" class="btn btn-primary" type="button">Choose a Photo…</button>
+            <p class="dropzone-note">Photos are edited on this device and never uploaded.</p>
+          </div>
+        </div>
+        <div id="stage" class="stage" hidden>
+          <canvas id="canvas" class="canvas"></canvas>
+          <canvas id="overlay" class="overlay"></canvas>
+        </div>
+        <div id="zoom-bar" class="zoom-bar" role="group" aria-label="Zoom" hidden>
+          <button id="zoom-out" class="zoom-btn" type="button" title="Zoom out (⌘−)" aria-label="Zoom out">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.25h10v1.5H3z" /></svg>
+          </button>
+          <button id="zoom-level" class="zoom-btn zoom-level" type="button">100%</button>
+          <button id="zoom-in" class="zoom-btn" type="button" title="Zoom in (⌘+)" aria-label="Zoom in">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 3h1.5v4.25H13v1.5H8.75V13h-1.5V8.75H3v-1.5h4.25z" /></svg>
+          </button>
+        </div>
+        <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+          <span id="toast-text"></span>
+          <button id="toast-action" class="btn btn-primary toast-action" type="button" hidden></button>
+        </div>
+        <div id="busy" class="busy" hidden>
+          <div class="spinner"></div>
+          <span id="busy-text">Working…</span>
+        </div>
+      </main>
+
+      <aside class="sidebar">
+        <header class="sidebar-header">
+          <h1>Photo Editor</h1>
+          <button id="open" class="btn" type="button" title="Open Image">Open…</button>
+        </header>
+
+        <nav class="tabs" role="tablist" aria-label="Sections">
+          <button class="tab" type="button" role="tab" data-tab="crop" aria-selected="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 1h1.6v12.4H19V15h-4v4h-1.6v-4H5V6.6H1V5h4V1Zm3.4 4H15v6.6h-1.6V6.6H8.4V5Z" /></svg>
+            <span>Crop</span>
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="blur" aria-selected="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2" /><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2.2" /></svg>
+            <span>Blur</span>
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="subject" aria-selected="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3.5" /><path d="M3 18c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5H3Z" /></svg>
+            <span>Subject</span>
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="color" aria-selected="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5a8.5 8.5 0 1 0 0 17c1 0 1.6-.7 1.6-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5h1.8a4.4 4.4 0 0 0 4.4-4.4C18.5 4.9 14.7 1.5 10 1.5ZM5 10.5a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Zm2.6-3.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Zm4.8 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Zm2.6 3.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Z" /></svg>
+            <span>Color</span>
+          </button>
+          <button class="tab" type="button" role="tab" data-tab="manual" aria-selected="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.2h7.2a2.4 2.4 0 0 1 4.6 0H17v1.6h-2.2a2.4 2.4 0 0 1-4.6 0H3V4.2Zm0 10h2.2a2.4 2.4 0 0 1 4.6 0H17v1.6H9.8a2.4 2.4 0 0 1-4.6 0H3v-1.6Zm0-5h9.2a2.4 2.4 0 0 1 4.6 0h.2v1.6h-.2a2.4 2.4 0 0 1-4.6 0H3V9.2Z" /></svg>
+            <span>Adjust</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-scroll">
+        <details class="panel" data-panel="crop" open>
+          <summary class="panel-header"><h2>Crop &amp; Rotate</h2></summary>
+          <div class="panel-body">
+            <div class="row crop-row">
+              <button id="crop-edit" class="btn" type="button" disabled title="Crop (C)">Crop</button>
+              <button id="crop-cancel" class="btn" type="button" hidden title="Cancel cropping (Esc)">Cancel</button>
+              <select id="crop-aspect" class="crop-aspect" aria-label="Aspect ratio" disabled>
+                <option value="free">Free</option>
+                <option value="original">Original</option>
+                <option value="1">Square</option>
+                <option value="1.25">4 : 5</option>
+                <option value="1.4">5 : 7</option>
+                <option value="1.5">2 : 3</option>
+                <option value="1.7777777777777777">9 : 16</option>
+              </select>
+              <button id="crop-orientation" class="btn btn-icon" type="button" disabled title="Swap portrait and landscape" aria-label="Swap portrait and landscape">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5A1.5 1.5 0 0 1 10 5.5v8A1.5 1.5 0 0 1 8.5 15h-5A1.5 1.5 0 0 1 2 13.5v-8Zm1.5 0v8h5v-8h-5ZM11 2.2a4 4 0 0 1 3 3.3h1.2L13.5 8l-1.7-2.5H13A3 3 0 0 0 11 3.3V2.2Z" /></svg>
+              </button>
+            </div>
+            <p class="hint fine-only">Crop shows the whole photo: drag the corners or edges, or inside to move. <kbd>Return</kbd> finishes, <kbd>Esc</kbd> cancels.</p>
+            <p class="hint coarse-only">Crop shows the whole photo: drag the corners or edges, or inside to move. Pinch to zoom.</p>
+            <label class="slider">
+              <span class="slider-label" data-reset-angle title="Double-click to reset (double-tap on a phone)">Straighten <output id="angle-value">0.0°</output></span>
+              <input id="angle" type="range" min="-45" max="45" step="0.1" value="0" disabled />
+            </label>
+            <div class="row geometry-buttons">
+              <button id="rotate-left" class="btn btn-icon" type="button" disabled title="Rotate left (⌘[)" aria-label="Rotate left">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1 1.5 4.5 5 8V5.5h4.5A3.5 3.5 0 0 1 13 9v4.5h1.5V9a5 5 0 0 0-5-5H5V1Z" /><path d="M2 9h8v6H2z" opacity=".5" /></svg>
+              </button>
+              <button id="rotate-right" class="btn btn-icon" type="button" disabled title="Rotate right (⌘])" aria-label="Rotate right">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1l3.5 3.5L11 8V5.5H6.5A3.5 3.5 0 0 0 3 9v4.5H1.5V9a5 5 0 0 1 5-5H11V1Z" /><path d="M6 9h8v6H6z" opacity=".5" /></svg>
+              </button>
+              <button id="flip-h" class="btn btn-icon" type="button" disabled title="Flip horizontal" aria-label="Flip horizontal">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v14h-1.5zM6 3.5v9L1 12.5 6 3.5Z" /><path d="M10 3.5v9h5L10 3.5Z" opacity=".5" /></svg>
+              </button>
+              <button id="flip-v" class="btn btn-icon" type="button" disabled title="Flip vertical" aria-label="Flip vertical">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7.25h14v1.5H1zM3.5 6h9L12.5 1 3.5 6Z" /><path d="M3.5 10h9v5L3.5 10Z" opacity=".5" /></svg>
+              </button>
+              <button id="geometry-reset" class="btn" type="button" disabled>Reset</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="panel" data-panel="blur" open>
+          <summary class="panel-header"><h2>Blur</h2></summary>
+          <div class="panel-body">
+          <div class="presets" data-presets="blur">
+            <div class="preset-bar">
+              <select class="preset-select" aria-label="Blur preset" disabled></select>
+              <button class="btn preset-save" type="button" disabled title="Save the current settings as a preset">Save…</button>
+              <button class="btn btn-icon preset-delete" type="button" disabled title="Delete this preset" aria-label="Delete this preset">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l.5 1H13v1.5H3V3h2.5L6 2Zm-2 3.5h8l-.6 8.1a1 1 0 0 1-1 .9H5.6a1 1 0 0 1-1-.9L4 5.5Z" /></svg>
+              </button>
+            </div>
+            <form class="preset-name-row" hidden>
+              <input class="preset-name" type="text" maxlength="60" placeholder="Preset name" aria-label="Preset name" autocomplete="off" />
+              <button class="btn btn-primary" type="submit">Save</button>
+              <button class="btn preset-name-cancel" type="button">Cancel</button>
+            </form>
+          </div>
+          <label class="check check-block" title="Blur what is behind the subject.">
+            <input id="blur-enabled" type="checkbox" disabled />
+            Blur background
+          </label>
+          <label class="slider">
+            <span class="slider-label">Strength <output id="strength-value">40</output></span>
+            <input id="strength" type="range" min="0" max="100" value="40" disabled />
+          </label>
+          <label class="check check-block" title="Blur what is in front of the subject, such as a table. Uses on-device depth estimation.">
+            <input id="blur-foreground" type="checkbox" disabled />
+            Blur foreground
+          </label>
+          <label class="slider">
+            <span class="slider-label">Strength <output id="foreground-value">30</output></span>
+            <input id="foreground" type="range" min="0" max="100" value="30" disabled />
+          </label>
+          <label class="slider">
+            <span class="slider-label">Edge softness <output id="softness-value">25</output></span>
+            <input id="softness" type="range" min="0" max="100" value="25" disabled />
+          </label>
+          <label class="slider" title="How quickly blur increases with distance from the subject. Higher: objects only a little behind or in front of the subject blur sooner.">
+            <span class="slider-label">Blur falloff <output id="falloff-value">100</output></span>
+            <input id="falloff" type="range" min="0" max="100" value="100" disabled />
+          </label>
+          <label class="check check-block" title="Blue: behind the subject. Orange: in front. Stronger colour: more blur.">
+            <input id="show-blur-map" type="checkbox" disabled />
+            Show blur map
+          </label>
+          <div class="field-label">Bokeh shape</div>
+          <div class="segmented" role="radiogroup" aria-label="Bokeh shape">
+            <button id="bokeh-circle" class="active" type="button" role="radio" aria-checked="true" disabled>Circle</button>
+            <button id="bokeh-hexagon" type="button" role="radio" aria-checked="false" disabled>Hexagon</button>
+          </div>
+          <label class="slider">
+            <span class="slider-label">Bokeh highlights <output id="bokeh-highlights-value">0</output></span>
+            <input id="bokeh-highlights" type="range" min="0" max="100" value="0" disabled />
+          </label>
+          </div>
+        </details>
+
+        <details class="panel" data-panel="subject" open>
+          <summary class="panel-header"><h2>Subject</h2></summary>
+          <div class="panel-body">
+          <p id="subject-status" class="status">Open a photo to get started.</p>
+          <div class="segmented" role="radiogroup" aria-label="Tool">
+            <button id="tool-select" class="active" type="button" role="radio" aria-checked="true" title="Select (V)">Select</button>
+            <button id="tool-brush" type="button" role="radio" aria-checked="false" title="Brush (B)">Brush</button>
+          </div>
+
+          <div id="select-options">
+            <div class="segmented segmented-small" role="radiogroup" aria-label="Selection mode">
+              <button id="pick-replace" class="active" type="button" role="radio" aria-checked="true">New</button>
+              <button id="pick-add" type="button" role="radio" aria-checked="false">Add</button>
+              <button id="pick-subtract" type="button" role="radio" aria-checked="false">Remove</button>
+            </div>
+            <p class="hint fine-only">
+              Click the photo to select a subject.<br />
+              <kbd>Shift</kbd>-click adds, <kbd>⌥</kbd>-click removes.
+            </p>
+            <p class="hint coarse-only">Tap the photo to select a subject. Pinch to zoom in for detail.</p>
+          </div>
+
+          <div id="brush-options" hidden>
+            <div class="segmented segmented-small" role="radiogroup" aria-label="Brush mode">
+              <button id="brush-add" class="active" type="button" role="radio" aria-checked="true">Add</button>
+              <button id="brush-erase" type="button" role="radio" aria-checked="false">Erase</button>
+            </div>
+            <label class="slider">
+              <span class="slider-label">Brush size <output id="brush-size-value">25</output></span>
+              <input id="brush-size" type="range" min="1" max="100" value="25" />
+            </label>
+            <p class="hint">
+              Add keeps areas sharp; Erase lets them blur (with Blur foreground too, it
+              forces blur).<span class="fine-only"> Hold <kbd>⌥</kbd> to erase, <kbd>X</kbd> switches mode,
+              <kbd>[</kbd> <kbd>]</kbd> change size.</span><span class="coarse-only"> Two fingers zoom and pan instead of painting.</span>
+            </p>
+          </div>
+
+          <div class="row">
+            <button id="auto-detect" class="btn" type="button" disabled>Auto-detect</button>
+            <button id="undo" class="btn" type="button" disabled title="Undo (⌘Z)">Undo</button>
+          </div>
+          <label class="check">
+            <input id="show-mask" type="checkbox" disabled />
+            Highlight subject
+          </label>
+          </div>
+        </details>
+
+
+        <details class="panel" data-panel="color" open>
+          <summary class="panel-header"><h2>Auto Color</h2></summary>
+          <div class="panel-body">
+          <label class="check">
+            <input id="auto-exposure" type="checkbox" checked disabled />
+            Auto exposure
+          </label>
+          <label class="check check-spaced">
+            <input id="auto-wb" type="checkbox" checked disabled />
+            Auto white balance
+          </label>
+          <p id="auto-summary" class="hint auto-summary"></p>
+
+          <div id="looks" class="looks" role="radiogroup" aria-label="Film look"></div>
+          <p id="look-description" class="hint look-description">No film look applied.</p>
+
+          <label class="slider">
+            <span class="slider-label">Look strength <output id="look-strength-value">100</output></span>
+            <input id="look-strength" type="range" min="0" max="100" value="100" disabled />
+          </label>
+          <label class="slider">
+            <span class="slider-label">Grain <output id="grain-value">0</output></span>
+            <input id="grain" type="range" min="0" max="100" value="0" disabled />
+          </label>
+          </div>
+        </details>
+
+        <details class="panel" data-panel="manual" open>
+          <summary class="panel-header"><h2>Manual Color</h2></summary>
+          <div class="panel-body">
+            <p class="hint">Adjusts on top of Auto Color and the film look. <span class="fine-only">Double-click</span><span class="coarse-only">Double-tap</span> a name to reset it.</p>
+            <div class="presets" data-presets="manual">
+              <div class="preset-bar">
+                <select class="preset-select" aria-label="Manual Color preset" disabled></select>
+                <button class="btn preset-save" type="button" disabled title="Save the current settings as a preset">Save…</button>
+                <button class="btn btn-icon preset-delete" type="button" disabled title="Delete this preset" aria-label="Delete this preset">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l.5 1H13v1.5H3V3h2.5L6 2Zm-2 3.5h8l-.6 8.1a1 1 0 0 1-1 .9H5.6a1 1 0 0 1-1-.9L4 5.5Z" /></svg>
+                </button>
+              </div>
+              <form class="preset-name-row" hidden>
+                <input class="preset-name" type="text" maxlength="60" placeholder="Preset name" aria-label="Preset name" autocomplete="off" />
+                <button class="btn btn-primary" type="submit">Save</button>
+                <button class="btn preset-name-cancel" type="button">Cancel</button>
+              </form>
+            </div>
+            <div id="manual-sliders"></div>
+            <button id="manual-reset" class="btn btn-block" type="button" disabled>Reset Manual Color</button>
+          </div>
+        </details>
+        </div>
+
+        <footer class="sidebar-footer">
+          <button id="compare" class="btn compare" type="button" disabled title="Hold (or hold Space) to see the original" aria-label="Hold to compare with the original">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v14h-1.5zM2 3.5h4v1.5H3.5v6H6v1.5H2zM10 3.5h4v9h-4z" /></svg>
+            <span>Hold to compare</span>
+          </button>
+          <div id="handover" class="handover" hidden>
+            <p id="handover-text" class="hint"></p>
+            <button id="save-back" class="btn btn-primary btn-block" type="button" title="Save back to the original file (⌘S)">Save</button>
+          </div>
+          <div class="row row-tight">
+            <button id="export" class="btn btn-primary" type="button" disabled title="Export to a new file">Export…</button>
+            <button id="save-to-photos" class="btn btn-primary" type="button" disabled title="Add to your Photos library (⇧⌘S)">Save to Photos</button>
+          </div>
+        </footer>
+      </aside>
+    </div>
+
+    <div id="unsupported" class="unsupported" hidden>
+      <img src="assets/icon/icon-192.png" alt="" width="96" height="96" />
+      <h1>Photo Editor needs iOS 26 or later</h1>
+      <p>This browser is missing features the editor relies on (WebGPU and WebGL 2).</p>
+      <p>On iPhone, update in <strong>Settings → General → Software Update</strong>. On a computer, use a current version of Chrome, or Safari 26 or later.</p>
+    </div>
+
+    <div id="install-hint" class="install-hint" role="note" hidden>
+      <p>Add Photo Editor to your Home Screen to use it offline and keep your presets: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</p>
+      <button id="install-hint-close" class="btn btn-icon" type="button" aria-label="Dismiss">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.1 3 3.9 3.9L11.9 3 13 4.1 9.1 8l3.9 3.9-1.1 1.1L8 9.1 4.1 13 3 11.9 6.9 8 3 4.1z" /></svg>
+      </button>
+    </div>
+
+    <script type="module" src="src/boot.js"></script>
+  </body>
+</html>
