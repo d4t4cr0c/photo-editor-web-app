@@ -134,6 +134,11 @@ const els = {
   barErase: $('bar-erase'),
   barSize: $('bar-size'),
   barMask: $('bar-mask'),
+  blurBarBg: $('blur-bar-bg'),
+  blurBarFg: $('blur-bar-fg'),
+  barStrength: $('bar-strength'),
+  barForeground: $('bar-foreground'),
+  barCompare: $('bar-compare'),
   brushSizeValue: $('brush-size-value'),
   busy: $('busy'),
   busyText: $('busy-text'),
@@ -349,6 +354,12 @@ function updateControls() {
   els.barMask.disabled = !blur;
   els.strength.disabled = !backgroundBlurOn();
   els.foreground.disabled = !foregroundBlurOn();
+  // The blur bars over the photo mirror the panel's strengths (presets set those too).
+  els.barStrength.disabled = els.strength.disabled;
+  els.barForeground.disabled = els.foreground.disabled;
+  els.barStrength.value = els.strength.value;
+  els.barForeground.value = els.foreground.value;
+  document.querySelector('.app').classList.toggle('has-photo', hasImage); // shows the blur bars
   els.softness.disabled = !blur;
   els.falloff.disabled = !blur || !lens;
   els.showBlurMap.disabled = !blur || !lens;
@@ -357,6 +368,7 @@ function updateControls() {
   els.bokehHighlights.disabled = !blur || !lens;
   els.stage.classList.toggle('no-pick', !blur);
   els.compare.disabled = !hasImage;
+  els.barCompare.disabled = !hasImage;
   els.autoExposure.disabled = !hasImage;
   els.autoWb.disabled = !hasImage;
   els.lookStrength.disabled = !hasImage || !state.lookId;
@@ -2412,8 +2424,19 @@ els.geometryReset.addEventListener('click', () => resetGeometry());
 
 els.strength.addEventListener('input', () => {
   els.strengthValue.textContent = els.strength.value;
+  els.barStrength.value = els.strength.value;
   render();
 });
+// The floating blur bars drive the panel's sliders, so every listener on those follows.
+for (const [bar, panel] of [
+  [els.barStrength, els.strength],
+  [els.barForeground, els.foreground],
+]) {
+  bar.addEventListener('input', () => {
+    panel.value = bar.value;
+    panel.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
 for (const input of [els.autoExposure, els.autoWb]) {
   input.addEventListener('change', () => {
     updateAutoSummary();
@@ -2440,6 +2463,7 @@ els.bokehCircle.addEventListener('click', () => setBokehShape('circle'));
 els.bokehHexagon.addEventListener('click', () => setBokehShape('hexagon'));
 els.foreground.addEventListener('input', () => {
   els.foregroundValue.textContent = els.foreground.value;
+  els.barForeground.value = els.foreground.value;
   render();
 });
 els.falloff.addEventListener('input', () => {
@@ -2460,11 +2484,15 @@ function setComparing(on) {
   if (state.comparing === on) return;
   state.comparing = on;
   els.compare.classList.toggle('active', on);
+  els.barCompare.classList.toggle('active', on);
   render();
 }
-els.compare.addEventListener('pointerdown', () => setComparing(true));
+for (const button of [els.compare, els.barCompare]) {
+  button.addEventListener('pointerdown', () => setComparing(true));
+  button.addEventListener('pointerleave', () => setComparing(false));
+}
 window.addEventListener('pointerup', () => setComparing(false));
-els.compare.addEventListener('pointerleave', () => setComparing(false));
+window.addEventListener('pointercancel', () => setComparing(false));
 
 function setAltDown(down) {
   if (state.altDown === down) return;
@@ -2702,7 +2730,9 @@ function cancelPointerAction() {
 els.viewport.addEventListener(
   'pointerdown',
   (e) => {
-    if (e.pointerType !== 'touch' || !state.source || els.brushBar.contains(e.target)) return;
+    // Fingers on the floating bars work their sliders and buttons, never pinch or pan.
+    const onBar = [els.brushBar, els.blurBarBg, els.blurBarFg].some((bar) => bar.contains(e.target));
+    if (e.pointerType !== 'touch' || !state.source || onBar) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
     if (touches.size === 1) {
       gesture = null;

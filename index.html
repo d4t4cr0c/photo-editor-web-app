@@ -63,6 +63,26 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.75 10S4.75 4.5 10 4.5 18.25 10 18.25 10 15.25 15.5 10 15.5 1.75 10 1.75 10Z" /><circle cx="10" cy="10" r="2.75" /></svg>
           </button>
         </div>
+        <!-- Blur strengths over the photo, for when the phone's controls are hidden: background on the left, foreground on the right. -->
+        <div id="blur-bar-bg" class="blur-bar blur-bar-left" role="group" aria-label="Background blur">
+          <span class="blur-bar-icon" title="Background blur strength">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5 9 9.5l4 6 2.5-3.5 6 7.5Z" /><circle cx="17" cy="5.5" r="2" /></svg>
+          </span>
+          <div class="brush-bar-size">
+            <input id="bar-strength" type="range" min="0" max="100" value="40" disabled aria-label="Background blur strength" />
+          </div>
+        </div>
+        <div id="blur-bar-fg" class="blur-bar" role="group" aria-label="Foreground blur">
+          <span class="blur-bar-icon" title="Foreground blur strength">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7.5" /><path d="M7.5 4.5 10 6.5l2-3 2 3 2.5-2V9a4.5 4.5 0 0 1-9 0Z" /><path d="M12 19.5c-1-2.4-3-3.5-5.5-3.5.6 2.4 2.6 3.5 5.5 3.5Z" /></svg>
+          </span>
+          <div class="brush-bar-size">
+            <input id="bar-foreground" type="range" min="0" max="100" value="30" disabled aria-label="Foreground blur strength" />
+          </div>
+          <button id="bar-compare" class="brush-bar-btn" type="button" disabled aria-label="Hold to see the original" title="Hold to see the original">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v14h-1.5zM2 3.5h4v1.5H3.5v6H6v1.5H2zM10 3.5h4v9h-4z" /></svg>
+          </button>
+        </div>
         <div id="toast" class="toast" role="status" aria-live="polite" hidden>
           <span id="toast-text"></span>
           <button id="toast-action" class="btn btn-primary toast-action" type="button" hidden></button>

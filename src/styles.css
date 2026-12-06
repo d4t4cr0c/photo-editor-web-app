@@ -203,8 +203,10 @@ textarea {
   font-size: 11px;
 }
 
-/* Brush controls floating over the photo: phone only, in Subject with the brush, while the controls are hidden. */
-.brush-bar {
+/* Controls floating over the photo, phone only, while the controls are hidden:
+   the brush bar in Subject with the brush, the blur bars in Blur. */
+.brush-bar,
+.blur-bar {
   display: none;
   position: absolute;
   right: max(10px, env(safe-area-inset-right));
@@ -219,6 +221,38 @@ textarea {
   border-radius: 10px;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+}
+
+/* Background blur on the left, clear of the iOS back-swipe edge. */
+.blur-bar-left {
+  right: auto;
+  left: max(10px, env(safe-area-inset-left));
+}
+
+/* What a blur bar's slider sets: mountains (far) or a flower (near), as on a camera. */
+.blur-bar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 32px;
+  color: var(--text);
+}
+
+.blur-bar-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+}
+
+.blur-bar:has(input:disabled) .blur-bar-icon,
+.blur-bar input:disabled {
+  opacity: 0.4;
 }
 
 .brush-bar-modes {
@@ -263,6 +297,19 @@ textarea {
 .brush-bar-btn[aria-pressed='true'] {
   background: rgba(79, 140, 255, 0.85);
   color: #fff;
+}
+
+/* Hold to see the original: the filled compare icon from the top bar. */
+#bar-compare {
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.brush-bar-btn svg[viewBox='0 0 16 16'] {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
 }
 
 .brush-bar-btn:disabled {
@@ -1109,8 +1156,13 @@ input:disabled + * {
     display: flex;
   }
 
-  /* The brush bar takes the zoom buttons' place (a narrow window with a mouse). */
-  .app.controls-hidden.brush-tool[data-tab='subject'] .zoom-bar {
+  .app.controls-hidden.has-photo[data-tab='blur'] .blur-bar {
+    display: flex;
+  }
+
+  /* The brush and blur bars take the zoom buttons' place (a narrow window with a mouse). */
+  .app.controls-hidden.brush-tool[data-tab='subject'] .zoom-bar,
+  .app.controls-hidden.has-photo[data-tab='blur'] .zoom-bar {
     display: none;
   }
 
