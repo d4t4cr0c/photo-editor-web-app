@@ -85,7 +85,10 @@
           </button>
         </nav>
 
-        <div class="sidebar-scroll">
+        <!-- Phone layout only: swipe down (or tap) to hide the controls, up to show them. -->
+        <button class="sheet-handle" type="button" aria-expanded="true" aria-controls="controls" aria-label="Hide controls"><span></span></button>
+
+        <div class="sidebar-scroll" id="controls">
         <details class="panel" data-panel="crop" open>
           <summary class="panel-header"><h2>Crop &amp; Rotate</h2></summary>
           <div class="panel-body">

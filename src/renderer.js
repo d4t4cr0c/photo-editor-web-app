@@ -2429,6 +2429,70 @@ function restorePanels() {
 }
 
 restorePanels();
+// ---------- Hiding the controls (phone layout) ----------
+
+const sheetHandle = document.querySelector('.sheet-handle');
+const appEl = document.querySelector('.app');
+const controlsHidden = () => appEl.classList.contains('controls-hidden');
+
+/** Hides or shows the controls below the photo; the photo takes their space. */
+function setControlsHidden(hidden) {
+  appEl.classList.toggle('controls-hidden', hidden);
+  sheetHandle.setAttribute('aria-expanded', String(!hidden));
+  sheetHandle.setAttribute('aria-label', hidden ? 'Show controls' : 'Hide controls');
+}
+
+// How far a finger has to travel, mostly vertically, to count as a swipe.
+const SWIPE_MIN = 40;
+
+/**
+ * Calls onSwipe('up' | 'down') for a mostly vertical swipe that starts on el.
+ * Touch events rather than pointer events: they keep coming while the
+ * browser scrolls, where pointer events are cancelled.
+ * @param {(e: TouchEvent) => boolean} [accept] whether a touch may start a swipe
+ */
+function onVerticalSwipe(el, onSwipe, accept = () => true) {
+  let start = null;
+  el.addEventListener('touchstart', (e) => {
+    start = e.touches.length === 1 && accept(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    start = null;
+    if (Math.abs(dy) >= SWIPE_MIN && Math.abs(dy) > 2 * Math.abs(dx)) onSwipe(dy > 0 ? 'down' : 'up');
+  }, { passive: true });
+  el.addEventListener('touchcancel', () => (start = null), { passive: true });
+}
+
+function setUpControlsSheet(scroller, tabs) {
+  let swiped = false;
+  sheetHandle.addEventListener('click', () => {
+    // A swipe on the handle also ends in a click; it has already been handled.
+    if (swiped) swiped = false;
+    else setControlsHidden(!controlsHidden());
+  });
+  onVerticalSwipe(sheetHandle, (dir) => {
+    swiped = true;
+    setTimeout(() => (swiped = false), 400);
+    setControlsHidden(dir === 'down');
+  });
+  // Pulling the controls down from the top of their scroll hides them too,
+  // unless the finger is on a slider or menu.
+  onVerticalSwipe(
+    scroller,
+    (dir) => dir === 'down' && scroller.scrollTop <= 0 && setControlsHidden(true),
+    (e) => scroller.scrollTop <= 0 && !e.target.closest('input, select, textarea'),
+  );
+  // Swiping up from the tab bar brings them back.
+  const tabBar = tabs[0]?.parentElement;
+  if (tabBar) onVerticalSwipe(tabBar, (dir) => dir === 'up' && setControlsHidden(false));
+  // Leaving the phone layout always shows them (the sidebar has no handle).
+  phoneLayout.addEventListener('change', () => phoneLayout.matches || setControlsHidden(false));
+}
+
 setUpTabs();
 setUpPlatformControls();
 buildLookButtons();
@@ -2570,7 +2634,16 @@ function setUpTabs() {
     scroller.scrollTop = 0;
     localStorage.setItem(TAB_KEY, name);
   }
-  for (const tab of tabs) tab.addEventListener('click', () => select(tab.dataset.tab));
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      // While the controls are hidden, a tab brings them back; tapping the
+      // section that's already showing hides them again.
+      if (controlsHidden()) setControlsHidden(false);
+      else if (phoneLayout.matches && tab.getAttribute('aria-selected') === 'true') return setControlsHidden(true);
+      select(tab.dataset.tab);
+    });
+  }
+  setUpControlsSheet(scroller, tabs);
   select(localStorage.getItem(TAB_KEY) ?? 'blur');
   // Rotating into the phone layout opens the chosen section if it was collapsed.
   phoneLayout.addEventListener('change', () => select(localStorage.getItem(TAB_KEY) ?? 'blur'));

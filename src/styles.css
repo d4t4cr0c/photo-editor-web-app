@@ -665,7 +665,8 @@ input:disabled + * {
   }
 }
 
-.tabs {
+.tabs,
+.sheet-handle {
   display: none;
 }
 
@@ -818,10 +819,11 @@ input:disabled + * {
 
   .app {
     grid-template-columns: 1fr auto;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
       'header footer'
       'viewport viewport'
+      'handle handle'
       'panels panels'
       'tabs tabs';
   }
@@ -889,8 +891,37 @@ input:disabled + * {
     grid-area: panels;
     max-height: 36dvh;
     background: var(--panel);
-    border-top: 1px solid var(--border);
     overscroll-behavior: contain;
+  }
+
+  /* The grab bar above the controls: swipe it down to hide them (the photo
+     gets their space), up to bring them back. Tapping it does the same. */
+  .sheet-handle {
+    grid-area: handle;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-handle span {
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--muted);
+    opacity: 0.6;
+  }
+
+  .app.controls-hidden .sidebar-scroll {
+    display: none;
   }
 
   .panel {
