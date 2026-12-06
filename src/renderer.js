@@ -804,7 +804,7 @@ function startStroke(event) {
   const wx = x * w;
   const wy = y * h;
   strokeSegment(state.paint, w, h, wx, wy, wx, wy, brushRadiusWork(), erase);
-  state.stroke = { points: [view], erase, last: [wx, wy] };
+  state.stroke = { points: [view], erase, last: [wx, wy], touch: event.pointerType === 'touch' };
   state.cursor = view;
   drawOverlay();
 }
@@ -833,8 +833,9 @@ function continueStroke(event) {
 
 function endStroke() {
   if (!state.stroke) return;
-  const { erase } = state.stroke;
+  const { erase, touch } = state.stroke;
   state.stroke = null;
+  if (touch && state.layout?.zoomed) showTwoFingerTip();
   rebuildMatte(); // the blur is recomputed once per stroke; the overlay shows it live
   drawOverlay();
   setStatus(erase ? 'Erased from subject.' : 'Painted onto subject.');
@@ -2506,14 +2507,29 @@ reportInterruptedStep();
 warmUp();
 
 // ---------- Touch gestures ----------
-// Two fingers pinch-zoom and pan (and cancel a brush stroke or crop drag the
-// first finger just started). Zoomed in, one finger pans with the Select tool;
-// a tap still selects. Handled in the capture phase, so the canvas's own
-// handlers never see the fingers of a gesture.
+// Two fingers move the photo, and zoom it once they spread or pinch (they also
+// cancel a brush stroke or crop drag the first finger just started). Zoomed in,
+// one finger pans with the Select tool; a tap still selects. Handled in the
+// capture phase, so the canvas's own handlers never see the fingers of a gesture.
 
 const touches = new Map(); // pointerId -> { x, y, x0, y0 }
-let gesture = null; // { kind: 'pinch', dist, mid } | { kind: 'pan' } | { kind: 'done' }
+// { kind: 'pinch', dist, mid, startDist, zooming } | { kind: 'pan' } | { kind: 'done' }
+let gesture = null;
 let suppressClick = false;
+// How much two fingers have to spread or pinch before they zoom as well as
+// move, so a two-finger drag moves the photo without nudging the zoom.
+const PINCH_START = 0.12;
+
+// Safari's own pinch-zoom events: keep them from zooming the page instead.
+for (const type of ['gesturestart', 'gesturechange']) els.viewport.addEventListener(type, (e) => e.preventDefault());
+
+// Shown once, the first time someone paints with a finger on a zoomed-in photo.
+const TWO_FINGER_TIP_KEY = 'twoFingerTipShown';
+function showTwoFingerTip() {
+  if (localStorage.getItem(TWO_FINGER_TIP_KEY)) return;
+  localStorage.setItem(TWO_FINGER_TIP_KEY, '1');
+  showToast('Tip: drag with two fingers to move the photo while painting. Spread or pinch them to zoom.', { duration: 7000 });
+}
 
 function touchPair() {
   const [a, b] = [...touches.values()];
@@ -2550,7 +2566,8 @@ els.viewport.addEventListener(
     if (touches.size === 2 && gesture?.kind !== 'done') {
       cancelPointerAction();
       suppressClick = true;
-      gesture = { kind: 'pinch', ...touchPair() };
+      const pair = touchPair();
+      gesture = { kind: 'pinch', ...pair, startDist: pair.dist, zooming: false };
     }
   },
   { capture: true },
@@ -2568,7 +2585,11 @@ els.viewport.addEventListener(
     if (gesture?.kind === 'pinch' && touches.size >= 2) {
       e.stopPropagation();
       const { dist, mid } = touchPair();
-      zoomBy(dist / gesture.dist, mid[0], mid[1]);
+      if (!gesture.zooming && Math.abs(dist / gesture.startDist - 1) > PINCH_START) {
+        gesture.zooming = true;
+        gesture.dist = dist; // zoom from here, without a jump
+      }
+      if (gesture.zooming) zoomBy(dist / gesture.dist, mid[0], mid[1]);
       panBy(gesture.mid[0] - mid[0], gesture.mid[1] - mid[1]);
       gesture.dist = dist;
       gesture.mid = mid;
