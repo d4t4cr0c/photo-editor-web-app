@@ -21,7 +21,7 @@ export default {
       'Blur backgrounds, crop and colour-grade photos. Everything happens on your device; photos are never uploaded.',
       'Desenfoca fondos, recorta y ajusta el color de tus fotos. Todo ocurre en tu dispositivo: las fotos nunca se suben.',
     ],
-    ['>Drop a photo here<', '>Suelta una foto aquí<'],
+    ['>Drop a photo here<', '>Arrastra una foto aquí<'],
     ['>or<', '>o<'],
     ['>Choose a Photo…<', '>Elegir una foto…<'],
     ['>Photos are edited on this device and never uploaded.<', '>Las fotos se editan en este dispositivo y nunca se suben.<'],
