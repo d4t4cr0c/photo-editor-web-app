@@ -677,6 +677,17 @@ input:disabled + * {
   text-align: center;
 }
 
+.top-undo {
+  display: none;
+}
+
+.icon-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
 .compare svg {
   display: none;
   width: 16px;
@@ -878,8 +889,13 @@ input:disabled + * {
     display: block;
   }
 
-  .compare {
+  .compare,
+  .icon-btn {
     padding-inline: 12px;
+  }
+
+  .top-undo {
+    display: block;
   }
 
   .viewport {

@@ -137,6 +137,7 @@ const els = {
   status: $('subject-status'),
   autoDetect: $('auto-detect'),
   undo: $('undo'),
+  undoTop: $('undo-top'),
   showMask: $('show-mask'),
   strength: $('strength'),
   strengthValue: $('strength-value'),
@@ -333,6 +334,7 @@ function updateControls() {
   els.blurForeground.disabled = !hasImage || !lens;
   els.autoDetect.disabled = !blur || !idle;
   els.undo.disabled = !blur || !idle || state.history.length === 0;
+  els.undoTop.disabled = els.undo.disabled;
   els.toolSelect.disabled = !blur;
   els.toolBrush.disabled = !blur;
   for (const b of [els.pickReplace, els.pickAdd, els.pickSubtract]) b.disabled = !blur;
@@ -2173,6 +2175,7 @@ function onBlurToggled() {
 els.blurEnabled.addEventListener('change', onBlurToggled);
 els.blurForeground.addEventListener('change', onBlurToggled);
 els.undo.addEventListener('click', undo);
+els.undoTop.addEventListener('click', undo);
 els.canvas.addEventListener('click', pickAt);
 // While cropping, the canvas drags the crop rectangle instead of painting.
 els.canvas.addEventListener('pointerdown', (e) => (state.cropping ? cropPointerDown(e) : startStroke(e)));
