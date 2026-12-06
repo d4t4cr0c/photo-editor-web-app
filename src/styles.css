@@ -203,7 +203,7 @@ textarea {
   font-size: 11px;
 }
 
-/* Brush controls floating over the photo: phone only, while the controls are hidden. */
+/* Brush controls floating over the photo: phone only, in Subject with the brush, while the controls are hidden. */
 .brush-bar {
   display: none;
   position: absolute;
@@ -1105,12 +1105,12 @@ input:disabled + * {
     color: var(--accent);
   }
 
-  .app.controls-hidden.brush-tool .brush-bar {
+  .app.controls-hidden.brush-tool[data-tab='subject'] .brush-bar {
     display: flex;
   }
 
   /* The brush bar takes the zoom buttons' place (a narrow window with a mouse). */
-  .app.controls-hidden.brush-tool .zoom-bar {
+  .app.controls-hidden.brush-tool[data-tab='subject'] .zoom-bar {
     display: none;
   }
 

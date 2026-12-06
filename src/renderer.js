@@ -2780,6 +2780,7 @@ function setUpTabs() {
     // Leaving the crop section applies the crop (its Done button is out of sight).
     if (state.cropping && name !== 'crop') setCropping(false);
     for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
+    document.querySelector('.app').dataset.tab = name; // the brush bar shows in Subject only
     for (const panel of document.querySelectorAll('details.panel')) {
       const active = panel.dataset.panel === name;
       panel.classList.toggle('tab-active', active);
