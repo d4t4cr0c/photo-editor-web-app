@@ -240,6 +240,11 @@ body {
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
 }
 
+/* The brush and eraser are drawn on a 24-unit grid, the eye on 20: same line weight. */
+.brush-bar-btn svg[viewBox='0 0 24 24'] {
+  stroke-width: 1.9;
+}
+
 .brush-bar-btn.active,
 .brush-bar-btn[aria-pressed='true'] {
   background: rgba(79, 140, 255, 0.85);
