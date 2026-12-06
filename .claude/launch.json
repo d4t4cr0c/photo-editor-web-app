@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "web-dev", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve.mjs", ".", "8080"], "port": 8080 },
-    { "name": "web-preview", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve.mjs", "dist-web", "8081"], "port": 8081 }
+    { "name": "web-preview", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve.mjs", "dist-web", "8081"], "port": 8081 },
+    { "name": "web-preview-es", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve.mjs", "dist-web-es", "8082"], "port": 8082 }
   ]
 }

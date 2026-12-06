@@ -642,9 +642,14 @@ input:disabled + * {
   padding: 7px 9px;
 }
 
+.geometry-buttons {
+  gap: 6px;
+}
+
 .geometry-buttons #geometry-reset {
   margin-left: auto;
   flex: none;
+  padding-inline: 10px;
 }
 
 .stage.cropping .canvas {
@@ -829,7 +834,9 @@ input:disabled + * {
   }
 
   .app {
-    grid-template-columns: 1fr auto;
+    /* minmax(0, …): the title column may shrink (its title ellipsizes) so a
+       longer title or button label never makes the page wider than the screen. */
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     grid-template-areas:
       'header footer'

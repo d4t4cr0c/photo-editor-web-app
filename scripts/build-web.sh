@@ -2,9 +2,13 @@
 # Builds the static site into dist-web/: the page, src/, the models, and just
 # the runtime files needed from MediaPipe and ONNX Runtime Web, keeping the
 # same relative layout so imports resolve unchanged. No bundler.
+#
+# With a language (./scripts/build-web.sh es) it builds dist-web-es/ instead,
+# translated by scripts/localize.mjs from locales/es.mjs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=dist-web
+LANG_CODE="${1:-}"
+OUT=dist-web${LANG_CODE:+-$LANG_CODE}
 MP=node_modules/@mediapipe/tasks-vision
 ORT=node_modules/onnxruntime-web/dist
 DEPTH_MODEL=assets/models/depth-anything-v2-small-fp16.onnx
@@ -27,6 +31,7 @@ cp "$MP/vision_bundle.mjs" "$OUT/$MP/"
 cp "$MP/wasm/vision_wasm_internal.js" "$MP/wasm/vision_wasm_internal.wasm" "$OUT/$MP/wasm/"
 cp "$ORT/ort.webgpu.min.mjs" "$ORT/ort-wasm-simd-threaded.asyncify.mjs" "$ORT/ort-wasm-simd-threaded.asyncify.wasm" "$OUT/$ORT/"
 touch "$OUT/.nojekyll" # GitHub Pages: serve everything as is
+[[ -n "$LANG_CODE" ]] && node scripts/localize.mjs "$OUT" "$LANG_CODE"
 
 # Service worker: precache the shell; version the caches by content.
 node --input-type=module - "$OUT" <<'JS'

@@ -11,7 +11,9 @@
     "preview": "node scripts/serve.mjs dist-web",
     "test": "node --test tests/*.test.js",
     "fetch-model": "./scripts/fetch-depth-model.sh",
-    "sync-shared": "./scripts/sync-shared.sh"
+    "sync-shared": "./scripts/sync-shared.sh",
+    "build:es": "./scripts/build-web.sh es",
+    "preview:es": "node scripts/serve.mjs dist-web-es 8082"
   },
   "license": "ISC",
   "packageManager": "pnpm@10.13.1",
