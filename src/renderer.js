@@ -1789,6 +1789,7 @@ function setCropping(on, { cancel = false } = {}) {
     els.cropAspect.value = snap.aspect;
   }
   state.cropping = on;
+  state.cropStartedAt = on ? performance.now() : 0;
   state.cropDrag = null;
   state.angleBase = null;
   restoreZoomAnchor(anchor);
@@ -1905,6 +1906,8 @@ function cropPointerDown(event) {
   if (event.button !== 0) return;
   const handle = cropHandleAt(event);
   if (!handle) return;
+  // Maybe the second tap of a double-tap: it finishes the crop if it's lifted without dragging.
+  const secondTap = handle === 'move' && event.pointerType === 'touch' && isSecondTap(event);
   event.preventDefault();
   els.canvas.setPointerCapture(event.pointerId);
   const rect = els.canvas.getBoundingClientRect();
@@ -1912,7 +1915,7 @@ function cropPointerDown(event) {
   // The whole frame's on-screen size, so drags move the crop with the pointer at any zoom.
   const width = (rect.width * L.vw) / L.visW;
   const height = (rect.height * L.vh) / L.visH;
-  state.cropDrag = { handle, start: { ...state.geom.crop }, x0: event.clientX, y0: event.clientY, width, height };
+  state.cropDrag = { handle, start: { ...state.geom.crop }, x0: event.clientX, y0: event.clientY, width, height, secondTap };
 }
 
 function cropPointerMove(event) {
@@ -1930,10 +1933,39 @@ function cropPointerMove(event) {
   drawOverlay(); // the photo underneath doesn't change while cropping, only the rectangle
 }
 
-function cropPointerUp() {
-  if (!state.cropDrag) return;
+function cropPointerUp(event) {
+  const drag = state.cropDrag;
+  if (!drag) return;
   state.cropDrag = null;
+  const moved = event ? Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) : Infinity;
+  const tap = drag.handle === 'move' && moved <= TAP_SLOP;
+  if (tap && drag.secondTap) {
+    // A double-tap inside the crop finishes it, like Done.
+    lastCropTap = null;
+    setCropping(false);
+    skipCanvasClick = true; // the tap's click mustn't start cropping again
+    return;
+  }
+  // A tap inside the crop (no drag) may be the first of a double-tap.
+  lastCropTap = tap ? { time: event.timeStamp, x: event.clientX, y: event.clientY } : null;
   updateGeometryControls();
+}
+
+// The last tap inside the crop rectangle, to recognise a double-tap.
+let lastCropTap = null;
+let skipCanvasClick = false;
+const DOUBLE_TAP_MS = 350;
+
+/** Whether this touch follows a tap inside the crop closely enough, in time and place, to make a double-tap. */
+function isSecondTap(event) {
+  const first = lastCropTap;
+  lastCropTap = null;
+  return !!first && event.timeStamp - first.time < DOUBLE_TAP_MS && Math.hypot(event.clientX - first.x, event.clientY - first.y) < 40;
+}
+
+/** On a phone with the Crop section showing, the photo is for cropping: a tap starts it, like the Crop button. */
+function cropSectionShowing() {
+  return phoneLayout.matches && document.querySelector('.tab[data-tab="crop"]')?.getAttribute('aria-selected') === 'true';
 }
 
 /** The crop tool: darkened outside, rule-of-thirds grid, and drag handles. */
@@ -2183,13 +2215,32 @@ els.blurEnabled.addEventListener('change', onBlurToggled);
 els.blurForeground.addEventListener('change', onBlurToggled);
 els.undo.addEventListener('click', undo);
 els.undoTop.addEventListener('click', undo);
-els.canvas.addEventListener('click', pickAt);
-// While cropping, the canvas drags the crop rectangle instead of painting.
-els.canvas.addEventListener('pointerdown', (e) => (state.cropping ? cropPointerDown(e) : startStroke(e)));
+els.canvas.addEventListener('click', (e) => {
+  if (skipCanvasClick) {
+    skipCanvasClick = false;
+    return;
+  }
+  if (!state.cropping && state.source && cropSectionShowing()) setCropping(true);
+  else pickAt(e);
+});
+// Double-click inside the crop finishes it (touch double-taps are handled in
+// cropPointerDown). Not straight after the click that started cropping.
+els.canvas.addEventListener('dblclick', (e) => {
+  if (!state.cropping || performance.now() - state.cropStartedAt < 500 || cropHandleAt(e) !== 'move') return;
+  e.preventDefault();
+  setCropping(false);
+});
+// While cropping, the canvas drags the crop rectangle instead of painting
+// (and on the Crop section of a phone it doesn't paint at all).
+els.canvas.addEventListener('pointerdown', (e) => {
+  skipCanvasClick = false; // in case the browser sent no click after the last double-tap
+  if (state.cropping) cropPointerDown(e);
+  else if (!cropSectionShowing()) startStroke(e);
+});
 els.canvas.addEventListener('pointermove', (e) => (state.cropping ? cropPointerMove(e) : continueStroke(e)));
 for (const type of ['pointerup', 'pointercancel']) {
-  els.canvas.addEventListener(type, () => {
-    cropPointerUp();
+  els.canvas.addEventListener(type, (e) => {
+    cropPointerUp(type === 'pointerup' ? e : null);
     endStroke();
   });
 }

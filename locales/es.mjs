@@ -49,12 +49,12 @@ export default {
       'title="Cambiar entre vertical y horizontal" aria-label="Cambiar entre vertical y horizontal"',
     ],
     [
-      'Crop shows the whole photo: drag the corners or edges, or inside to move. <kbd>Return</kbd> finishes, <kbd>Esc</kbd> cancels.',
-      'Al recortar se ve la foto entera: arrastra las esquinas o los bordes, o el interior para moverlo. <kbd>Return</kbd> termina, <kbd>Esc</kbd> cancela.',
+      'Crop shows the whole photo: drag the corners or edges, or inside to move. <kbd>Return</kbd> or a double-click inside finishes, <kbd>Esc</kbd> cancels.',
+      'Al recortar se ve la foto entera: arrastra las esquinas o los bordes, o el interior para moverlo. <kbd>Return</kbd> o un doble clic adentro termina, <kbd>Esc</kbd> cancela.',
     ],
     [
-      'Crop shows the whole photo: drag the corners or edges, or inside to move. Pinch to zoom.',
-      'Al recortar se ve la foto entera: arrastra las esquinas o los bordes, o el interior para moverlo. Pellizca para hacer zoom.',
+      'Tap the photo to crop it: drag the corners or edges, or inside to move. Double-tap inside to finish. Pinch to zoom.',
+      'Toca la foto para recortarla: arrastra las esquinas o los bordes, o el interior para moverlo. Toca dos veces adentro para terminar. Pellizca para hacer zoom.',
     ],
     [
       'title="Double-click to reset (double-tap on a phone)">Straighten ',
