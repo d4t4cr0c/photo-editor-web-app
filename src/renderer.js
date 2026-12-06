@@ -39,7 +39,7 @@ import { LensBlurGL } from './lib/bokeh.js';
 import { prepareDepth, focusDepth, circleOfConfusion, FOREGROUND_MAX } from './lib/depth.js';
 import { LOOKS, findLook } from './lib/looks.js';
 import { sanitizeValues, matchingPreset, findPreset, cleanName } from './lib/presets.js';
-import { warmUp, detectSubject, segmentAtPoint } from './lib/segmenter.js';
+import { warmUp, detectSubject, segmentAtPoint, releaseTasks } from './lib/segmenter.js';
 import {
   IDENTITY,
   isIdentity,
@@ -576,7 +576,13 @@ async function ensureDepth() {
   }
   try {
     const result = await withBusy(caps.depthInput === 'canvas' ? DEPTH_STEPS.gpu : 'Estimating depth…', async () => {
-      if (caps.depthInput === 'canvas') return api.estimateDepth(state.work, (step) => setBusyText(DEPTH_STEPS[step] ?? DEPTH_STEPS.run));
+      if (caps.depthInput === 'canvas') {
+        // On the web everything shares the tab's memory, which a phone keeps
+        // tight: close the subject models (they reload when next needed) so the
+        // depth model has room.
+        await releaseTasks();
+        return api.estimateDepth(state.work, (step) => setBusyText(DEPTH_STEPS[step] ?? DEPTH_STEPS.run));
+      }
       const png = await state.work.convertToBlob({ type: 'image/png' });
       return api.estimateDepth(new Uint8Array(await png.arrayBuffer()));
     });

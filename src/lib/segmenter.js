@@ -82,6 +82,18 @@ function getTask(key) {
   return taskCache.get(key);
 }
 
+/**
+ * Closes the loaded models, freeing their WebAssembly memory and GPU contexts
+ * (each task has its own). The web app calls this before estimating depth,
+ * which needs that memory on a phone; the models load again when next used.
+ * Call it only when no segmentation is running.
+ */
+export async function releaseTasks() {
+  const tasks = [...taskCache.values()];
+  taskCache.clear();
+  await Promise.all(tasks.map((p) => p.then((task) => task.close()).catch(() => {})));
+}
+
 /** Start loading the runtime and the auto-detect models in the background. */
 export function warmUp() {
   getTask('general').catch(() => {});
